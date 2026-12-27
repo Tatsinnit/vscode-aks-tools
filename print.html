@@ -196,7 +196,7 @@ the <a href="./reference.html">Reference</a>.</p>
 </ul>
 <h2 id="environment-initialization"><a class="header" href="#environment-initialization">Environment Initialization</a></h2>
 <ul>
-<li><code>install:all</code>: Installs <code>npm</code> dependencies for both the main extension project and the <code>webview-ui</code> sub-project. It’s recommended to use this instead of <code>npm install</code>, which will only install dependencies for the main project. Note that both installs pass <code>--legacy-peer-deps</code>; a bare <code>npm install</code> will fail on peer dependency resolution.</li>
+<li><code>install:all</code>: Installs <code>npm</code> dependencies for both the main extension project and the <code>webview-ui</code> sub-project with normal peer dependency validation. It’s recommended to use this instead of <code>npm install</code>, which will only install dependencies for the main project. For locked CI restores, use <code>npm ci</code> and <code>npm ci --prefix webview-ui</code>.</li>
 <li><code>prepare</code>: installs the husky git hooks. Runs automatically after <code>npm install</code>.</li>
 </ul>
 <h2 id="development-and-testing"><a class="header" href="#development-and-testing">Development and Testing</a></h2>
@@ -412,6 +412,28 @@ Rename <code>filename.vsix</code> to <code>filename.vsix.zip</code>.</li>
 <p>For commands that require a webview (see <a href="https://code.visualstudio.com/api/extension-guides/webview#should-i-use-a-webview">guidance</a> on where this is appropriate), the <a href="development/../../../../webview-ui/"><code>webview-ui</code></a> project provides the necessary tooling to develop the front end.</p>
 <h2 id="initial-setup"><a class="header" href="#initial-setup">Initial Setup</a></h2>
 <p>Run <code>npm run install:all</code> to install package dependencies for both the extension and webview project.</p>
+<h3 id="linting-and-peer-dependencies"><a class="header" href="#linting-and-peer-dependencies">Linting and peer dependencies</a></h3>
+<p>Both projects use normal npm peer dependency validation. The webview uses
+<code>@eslint-react/eslint-plugin</code> with ESLint 10 because <code>eslint-plugin-react@7.37.5</code>
+only declares support through ESLint 9. No ESLint downgrade or peer override is used.
+Run <code>npm run lint:all</code> from the repository root and
+<code>npm run test:lint --prefix webview-ui</code> for lint-configuration regression tests.</p>
+<p>The React rules are mapped explicitly rather than enabling the replacement plugin’s
+broader recommended preset. <code>eslint-plugin-react-hooks</code> continues to provide Hooks
+checks, preserving existing rule names and suppression comments.</p>
+<p>This migration is not exact rule parity:</p>
+<ul>
+<li>Missing keys, JSX comment text, children props, unsafe target links, unknown DOM
+properties, state mutation, conflicting inner HTML/children, and deprecated
+lifecycle/DOM API checks remain enabled.</li>
+<li>Display-name checks cover anonymous wrapped components and contexts, rather than
+every component form checked by the old plugin.</li>
+<li>TypeScript and React 19 types cover duplicate explicit JSX attributes, unresolved
+JSX names, typed props, string refs, removed <code>isMounted</code> calls, and missing class
+render returns. These require the TypeScript build and cannot protect untyped <code>any</code> usage.</li>
+<li><code>react/no-unescaped-entities</code> has no equivalent in the replacement plugin and is
+no longer enforced; TypeScript does not reject valid JSX text containing quotes/apostrophes.</li>
+</ul>
 <h2 id="developmentdebugging"><a class="header" href="#developmentdebugging">Development/Debugging</a></h2>
 <h3 id="file-structure"><a class="header" href="#file-structure">File structure</a></h3>
 <ul>
@@ -547,7 +569,10 @@ placement are controlled by that extension and can change independently of this 
 <h2 id="create-cluster-from-azure-portal"><a class="header" href="#create-cluster-from-azure-portal">Create cluster from Azure Portal</a></h2>
 <p>Right-click your Azure subscription &gt; <strong>Create Cluster</strong> &gt; <strong>Create Cluster From Azure Portal</strong> to navigate to AKS create cluster page in Azure Portal.</p>
 <h2 id="create-cluster"><a class="header" href="#create-cluster">Create cluster</a></h2>
-<p>Right-click your Azure subscription &gt; <strong>Create Cluster</strong> &gt; <strong>Create Cluster From VS Code</strong> to start a two-step wizard where you enter a valid cluster name and select an existing resource group. The deployment page keeps the selected cluster details visible, retries transient status errors, and preserves the Azure Portal link if status tracking is lost. After successful creation, you can navigate to the cluster in the portal or merge it directly into your kubeconfig.</p>
+<p>Right-click your Azure subscription &gt; <strong>Create Cluster</strong> &gt; <strong>Create Cluster From VS Code</strong> to start a two-step wizard where you enter a valid cluster name and select an existing resource group. The deployment page keeps the selected cluster details visible, shows creation progress and any loading, preparation, or deployment errors, and retries transient status errors. If creating a new resource group fails, cluster creation stops and its error remains visible.</p>
+<p><strong>View deployment in Azure portal</strong> is available only after Azure accepts deployment submission and remains available if later status tracking fails. Explicit submission rejections appear in the panel without a link to a nonexistent deployment. If a transport or server error leaves submission status unclear, the panel checks the deployment status before treating creation as failed and warns to verify the resource group in Azure Portal before retrying if acceptance cannot be confirmed. After successful creation, you can navigate to the cluster in the portal or merge it directly into your kubeconfig.</p>
+<p>On confirmed failure, <strong>Create in Azure Portal</strong> opens a new creation flow with additional configuration options. It does not resume or clean up the failed attempt. If status tracking is lost, check the existing deployment before starting another creation.</p>
+<p>If a cluster filter is active, the new cluster is added only after creation succeeds. Failed or cancelled creation and lost status tracking leave the filter unchanged.</p>
 <p><img src="features/../resources/vscode-create-cluster-step-1.png" alt="Step 1: Create Cluster Name" /></p>
 <p><img src="features/../resources/vscode-create-cluster-step-2.png" alt="Step 2: Select ResourceGroup Name" /></p>
 <p><img src="features/../resources/vscode-creating-notification.png" alt="Creation message notification" /></p>
